@@ -53,6 +53,7 @@ public static class TrayIcon
                 Visible = true,
             };
             _icon.DoubleClick += (_, _) => Shell.OpenUrl(url);
+            _icon.BalloonTipClicked += (_, _) => _balloonClick?.Invoke();
 
             _ui = SynchronizationContext.Current;
             _context = new ApplicationContext();
@@ -71,8 +72,15 @@ public static class TrayIcon
 
     public static void Stop() => _ui?.Post(_ => _context?.ExitThread(), null);
 
-    public static void Notify(string title, string text) =>
-        _ui?.Post(_ => _icon?.ShowBalloonTip(5000, title, text, ToolTipIcon.Info), null);
+    static Action? _balloonClick;
+
+    /// <summary>Tray bildirimi; tıklanınca onClick çalışır.</summary>
+    public static void Notify(string title, string text, Action? onClick = null) => _ui?.Post(_ =>
+    {
+        if (_icon is null) return;
+        _balloonClick = onClick;
+        _icon.ShowBalloonTip(5000, title, text.Length > 250 ? text[..250] + "…" : text, ToolTipIcon.Info);
+    }, null);
 
     static Icon LoadIcon()
     {

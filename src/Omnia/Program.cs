@@ -5,6 +5,12 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http.Features;
 using Omnia;
+using Omnia.Conversion;
+using Omnia.Download;
+using Omnia.Ocr;
+using Omnia.Pdf;
+using Omnia.Transcribe;
+using Omnia.Translate;
 using Omnia.Jobs;
 using Omnia.Tools;
 using Serilog;
@@ -59,6 +65,12 @@ builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton<JobQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<JobQueue>());
 builder.Services.AddSingleton<ToolRegistry>();
+builder.Services.AddSingleton<UploadStore>();
+builder.Services.AddSingleton<Converter>();
+builder.Services.AddSingleton<ShellCommands>();
+builder.Services.AddSingleton<WhisperService>();
+builder.Services.AddSingleton<OcrService>();
+builder.Services.AddSingleton<PdfModule.Ctx>();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(10));
@@ -93,6 +105,13 @@ app.MapAuthEndpoints(settings);
 app.MapSettingsEndpoints(port);
 app.MapJobEndpoints();
 app.MapToolEndpoints();
+app.MapUploadEndpoints();
+app.MapDownloadEndpoints();
+app.MapConvertEndpoints();
+app.MapPdfEndpoints();
+app.MapOcrEndpoints();
+app.MapTranscribeEndpoints();
+app.MapTranslateEndpoints();
 app.Map("/api/{**rest}", () => Results.NotFound(new ApiError("Bulunamadı.")));
 app.MapFallbackToFile("index.html");
 
@@ -100,11 +119,17 @@ var lifetime = app.Lifetime;
 lifetime.ApplicationStarted.Register(() =>
 {
     Log.Information("Omnia {Mode} modda başladı, port {Port}", settings.Mode, port);
-    _ = app.Services.GetRequiredService<ToolRegistry>().RefreshAsync();
+    var tools = app.Services.GetRequiredService<ToolRegistry>();
+    _ = DownloadModule.CheckForUpdateAsync(tools, settings, app.Logger);
+    var uploads = app.Services.GetRequiredService<UploadStore>();
+    _ = new Timer(_ => uploads.Cleanup(), null, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
     if (!isLocal) return;
 
+    try { ContextMenu.Refresh(settings.ContextMenu); }
+    catch (Exception ex) { Log.Warning(ex, "Sağ tık menüsü güncellenemedi"); }
     instance!.StartServer(HandleArgs);
-    if (!args.Contains("--no-browser")) Shell.OpenUrl(url);
+    if (ShellCommands.HasCommand(args)) HandleArgs(args);
+    else if (!args.Contains("--no-browser")) Shell.OpenUrl(url);
     TrayIcon.Start(url, () => settings.ResolvedOutputDir, lifetime.StopApplication);
 });
 lifetime.ApplicationStopping.Register(TrayIcon.Stop);
@@ -114,11 +139,14 @@ AppPaths.CleanTemp();
 await Log.CloseAndFlushAsync();
 return 0;
 
-// İkinci kez açılan exe'den (ileride sağ tık menüsünden) gelen argümanlar.
+// İkinci kez açılan exe'den veya sağ tık menüsünden gelen argümanlar.
 void HandleArgs(string[] received)
 {
-    Log.Information("Başka bir örnekten argüman alındı: {Args}", received);
-    Shell.OpenUrl(url);
+    Log.Information("Komut alındı: {Args}", received);
+    if (ShellCommands.HasCommand(received))
+        app.Services.GetRequiredService<ShellCommands>().Handle(received, path => Shell.OpenUrl(url + path));
+    else
+        Shell.OpenUrl(url);
 }
 
 // Ayardaki port boşsa onu, doluysa işletim sisteminin verdiği boş bir portu kullanır.

@@ -14,6 +14,12 @@ const statusLabels: Record<JobInfo['status'], string> = {
 const typeLabels: Record<string, string> = {
   test: 'Test',
   'tool-install': 'Araç kurulumu',
+  download: 'İndirme',
+  convert: 'Dönüştürme',
+  pdf: 'PDF',
+  ocr: 'OCR',
+  transcribe: 'Transkript',
+  translate: 'Çeviri',
 }
 
 export function StatusBadge({ job }: { job: JobInfo }) {

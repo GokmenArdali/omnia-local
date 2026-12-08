@@ -60,7 +60,22 @@ public sealed class AppSettings
     public string OutputDir { get; set; } = "";
     public int MaxConcurrentJobs { get; set; } = 2;
     public int ProcessTimeoutMinutes { get; set; } = 120;
+    /// <summary>yt-dlp --cookies-from-browser için tarayıcı (boş = kapalı).</summary>
+    public string CookiesBrowser { get; set; } = "";
+    /// <summary>tiny / base / small / medium / large-v3-turbo</summary>
+    public string WhisperModel { get; set; } = "small";
+    /// <summary>Windows sağ tık menüsü (sadece Local mod).</summary>
+    public bool ContextMenu { get; set; }
+    /// <summary>deepl / libretranslate</summary>
+    public string TranslationProvider { get; set; } = "deepl";
+    public string DeepLApiKey { get; set; } = "";
+    public string LibreTranslateUrl { get; set; } = "";
+    public string LibreTranslateApiKey { get; set; } = "";
+    public DateTime? YtDlpCheckedAt { get; set; }
     public ServerSettings Server { get; set; } = new();
+
+    public static readonly string[] WhisperModels = ["tiny", "base", "small", "medium", "large-v3-turbo"];
+    public static readonly string[] CookieBrowsers = ["", "edge", "chrome", "firefox", "brave", "opera", "vivaldi", "chromium"];
 
     public string ResolvedOutputDir => string.IsNullOrWhiteSpace(OutputDir)
         ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Omnia")
@@ -97,54 +112,3 @@ public sealed class AppSettings
     }
 }
 
-public static class SettingsEndpoints
-{
-    record SettingsInfo(AppMode Mode, string Version, int Port, int ActivePort, string OutputDir,
-        string ResolvedOutputDir, int MaxConcurrentJobs, int ProcessTimeoutMinutes);
-
-    record SettingsUpdate(int Port, string? OutputDir, int MaxConcurrentJobs, int ProcessTimeoutMinutes);
-
-    public static void MapSettingsEndpoints(this WebApplication app, int activePort)
-    {
-        var version = typeof(AppSettings).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
-        SettingsInfo Info(AppSettings s) => new(s.Mode, version, s.Port, activePort, s.OutputDir,
-            s.ResolvedOutputDir, s.MaxConcurrentJobs, s.ProcessTimeoutMinutes);
-
-        app.MapGet("/api/settings", (AppSettings s) => Info(s));
-
-        app.MapPut("/api/settings", (SettingsUpdate u, AppSettings s, JobQueue queue) =>
-        {
-            var outputDir = u.OutputDir?.Trim() ?? "";
-            if (u.Port is < 1024 or > 65535)
-                return Results.BadRequest(new ApiError("Port 1024 ile 65535 arasında olmalı."));
-            if (u.MaxConcurrentJobs is < 1 or > 8)
-                return Results.BadRequest(new ApiError("Eşzamanlı iş sayısı 1 ile 8 arasında olmalı."));
-            if (u.ProcessTimeoutMinutes is < 1 or > 1440)
-                return Results.BadRequest(new ApiError("Zaman aşımı 1 ile 1440 dakika arasında olmalı."));
-            if (outputDir.Length > 0 && !Path.IsPathFullyQualified(outputDir))
-                return Results.BadRequest(new ApiError("Çıktı klasörü tam bir yol olmalı (örn. D:\\Omnia)."));
-
-            s.Port = u.Port;
-            s.OutputDir = outputDir;
-            s.MaxConcurrentJobs = u.MaxConcurrentJobs;
-            s.ProcessTimeoutMinutes = u.ProcessTimeoutMinutes;
-            AppSettings.SaveOverrides(o =>
-            {
-                o["Port"] = s.Port;
-                o["OutputDir"] = s.OutputDir;
-                o["MaxConcurrentJobs"] = s.MaxConcurrentJobs;
-                o["ProcessTimeoutMinutes"] = s.ProcessTimeoutMinutes;
-            });
-            queue.ConcurrencyChanged();
-            return Results.Ok(Info(s));
-        });
-
-        app.MapPost("/api/system/open-output", (AppSettings s) =>
-        {
-            if (s.Mode != AppMode.Local) return Results.NotFound();
-            Directory.CreateDirectory(s.ResolvedOutputDir);
-            Shell.OpenPath(s.ResolvedOutputDir);
-            return Results.Ok();
-        });
-    }
-}

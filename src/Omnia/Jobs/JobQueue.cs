@@ -41,6 +41,8 @@ public sealed class Job
 
     internal Func<JobContext, Task>? Work { get; init; }
     internal CancellationTokenSource Cts { get; } = new();
+    /// <summary>İş herhangi bir şekilde bittiğinde tamamlanır.</summary>
+    public TaskCompletionSource Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal DateTime LastPublished { get; set; }
 
     public bool IsActive => Status is JobStatus.Queued or JobStatus.Running;
@@ -134,6 +136,7 @@ public sealed class JobQueue(AppSettings settings, ILogger<JobQueue> log) : Back
                 job.Status = JobStatus.Canceled;
                 job.FinishedAt = DateTimeOffset.Now;
                 job.Message = "İş iptal edildi.";
+                job.Done.TrySetResult();
             }
             else if (job.Status == JobStatus.Running)
             {
@@ -296,6 +299,7 @@ public sealed class JobQueue(AppSettings settings, ILogger<JobQueue> log) : Back
             }
         }
         Publish(job);
+        job.Done.TrySetResult();
         if (status == JobStatus.Failed)
             log.LogWarning("İş hata ile bitti: {Id} {Title}: {Error} {Detail}", job.Id, job.Title, error, detail);
     }

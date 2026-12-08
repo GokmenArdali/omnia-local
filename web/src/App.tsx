@@ -13,6 +13,7 @@ import { ToolsPage } from './pages/ToolsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { LoginPage } from './pages/LoginPage'
 import { ComingSoon } from './pages/ComingSoon'
+import { DownloadPage } from './pages/DownloadPage'
 
 interface Module {
   path: string
@@ -21,11 +22,12 @@ interface Module {
   phase: number
   description: string
   items: string[]
+  page?: () => React.JSX.Element
 }
 
 const modules: Module[] = [
   {
-    path: '/download', label: 'İndir', icon: Download, phase: 2,
+    path: '/download', label: 'İndir', icon: Download, phase: 2, page: DownloadPage,
     description: 'Sosyal medyadan video ve ses indirme.',
     items: ['Link yapıştır, analiz et, format seç', 'Çoklu link ve oynatma listesi', 'TikTok\'ta filigransız format önceliği', 'Tarayıcı çerezleri ile giriş isteyen siteler'],
   },
@@ -138,7 +140,7 @@ function Shell() {
           <Route path="/" element={<Navigate to="/download" replace />} />
           {modules.map((m) => (
             <Route key={m.path} path={m.path}
-              element={<ComingSoon title={m.label} description={m.description} phase={m.phase} icon={m.icon} items={m.items} />} />
+              element={m.page ? <m.page /> : <ComingSoon title={m.label} description={m.description} phase={m.phase} icon={m.icon} items={m.items} />} />
           ))}
           <Route path="/jobs" element={<JobsPage />} />
           <Route path="/tools" element={<ToolsPage onChange={setTools} />} />

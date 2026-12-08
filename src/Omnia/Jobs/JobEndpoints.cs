@@ -32,6 +32,32 @@ public static class JobEndpoints
                 ? Results.File(path, "application/octet-stream", Path.GetFileName(path), enableRangeProcessing: true)
                 : FileMissing());
 
+        // Birden çok işin çıktılarını tek zip olarak akıtır (diskte ara dosya yok).
+        jobs.MapGet("zip", async (string ids, JobQueue queue, HttpContext ctx) =>
+        {
+            var paths = ids.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .SelectMany(id => Enumerable.Range(0, 1000).Select(i => queue.GetOutputPath(id, i)).TakeWhile(p => p is not null))
+                .OfType<string>().Where(File.Exists).Distinct().ToList();
+            if (paths.Count == 0) return Results.NotFound(new ApiError("İndirilecek dosya yok."));
+            // ZipArchive kapanırken senkron yazar.
+            ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpBodyControlFeature>()!.AllowSynchronousIO = true;
+            return Results.Stream(async stream =>
+            {
+                using var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create);
+                var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var path in paths)
+                {
+                    var name = Path.GetFileName(path);
+                    for (var i = 1; !used.Add(name); i++)
+                        name = $"{Path.GetFileNameWithoutExtension(path)} ({i}){Path.GetExtension(path)}";
+                    var entry = zip.CreateEntry(name, System.IO.Compression.CompressionLevel.Fastest);
+                    await using var target = entry.Open();
+                    await using var source = File.OpenRead(path);
+                    await source.CopyToAsync(target, ctx.RequestAborted);
+                }
+            }, "application/zip", $"Omnia-{DateTime.Now:yyyyMMdd-HHmm}.zip");
+        });
+
         // Local mod: dosyayı aç / klasörde göster. Sadece işin kendi çıktıları açılabilir.
         jobs.MapPost("{id}/files/{index:int}/open", (string id, int index, JobQueue queue, AppSettings s) =>
             LocalFileAction(s, queue.GetOutputPath(id, index), Shell.OpenPath));

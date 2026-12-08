@@ -42,6 +42,14 @@ export interface Settings {
   resolvedOutputDir: string
   maxConcurrentJobs: number
   processTimeoutMinutes: number
+  cookiesBrowser: string
+  cookiesFile: boolean
+  whisperModel: string
+  contextMenu: boolean
+  translationProvider: 'deepl' | 'libretranslate'
+  deepLApiKeySet: boolean
+  libreTranslateUrl: string
+  libreTranslateApiKeySet: boolean
 }
 
 export interface AuthStatus {
@@ -96,6 +104,42 @@ export function formatSize(bytes: number) {
   return `${sizeFormat.format(value)} ${units[unit]}`
 }
 
+export function formatDuration(seconds: number) {
+  const s = Math.round(seconds)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`
+}
+
+/** Dosyaları /api/uploads'a yükler; ilerleme 0-100. */
+export function uploadFiles<T>(files: File[], onProgress?: (pct: number) => void): Promise<T[]> {
+  return new Promise((resolve, reject) => {
+    const form = new FormData()
+    files.forEach((f) => form.append('files', f, f.name))
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', '/api/uploads')
+    xhr.setRequestHeader('X-Omnia', '1')
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.((e.loaded / e.total) * 100)
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText))
+      else {
+        let data: { error?: string; detail?: string } = {}
+        try { data = JSON.parse(xhr.responseText) } catch { /* boş */ }
+        reject(new ApiError(data.error ?? 'Yükleme başarısız oldu.', data.detail, xhr.status))
+      }
+    }
+    xhr.onerror = () => reject(new ApiError('Yükleme sırasında bağlantı koptu.'))
+    xhr.send(form)
+  })
+}
+
+export interface TargetInfo { format: string; label: string; same: boolean; available: boolean; reason: string | null; note: string | null }
+
+export interface UploadInfo {
+  id: string; name: string; size: number; format: string | null; formatLabel: string; category: string; targets: TargetInfo[]
+}
+
 const timeFormat = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' })
 const dateTimeFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -104,3 +148,9 @@ export function formatTime(iso: string) {
   const today = new Date().toDateString() === date.toDateString()
   return today ? timeFormat.format(date) : dateTimeFormat.format(date)
 }
+
+export function errorOf(e: unknown, fallback: string) {
+  return e instanceof ApiError ? { message: e.message, detail: e.detail } : { message: fallback }
+}
+
+export type Problem = { message: string; detail?: string } | null

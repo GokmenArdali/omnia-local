@@ -49,13 +49,12 @@ public sealed class ToolRegistry(JobQueue queue, ILogger<ToolRegistry> log)
             InstallMode.Auto, InstallQpdfAsync, "https://github.com/qpdf/qpdf"),
         new("ghostscript", "Ghostscript", "PDF sıkıştırma, PDF/A, PDF'ten görsele", "PDF araçları için", false,
             ["gswin64c.exe"], [$@"{Pf}\gs\*\bin"], VersionFrom(["--version"], @"([\d.]+)"),
-            InstallMode.Manual, null, "https://ghostscript.com/releases/gsdnld.html",
-            "Kurulum dosyası olarak dağıtılıyor. Kurduktan sonra \"Yeniden tara\"ya basın."),
+            InstallMode.Auto, InstallGhostscriptAsync, "https://ghostscript.com/releases/gsdnld.html"),
         new("tesseract", "Tesseract OCR", "Görselden yazıya (OCR)", "OCR için", false,
             ["tesseract.exe"], [$@"{Pf}\Tesseract-OCR", $@"{Pf86}\Tesseract-OCR"],
             VersionFrom(["--version"], @"tesseract v?([\d.]+)"),
-            InstallMode.Manual, null, "https://github.com/UB-Mannheim/tesseract/wiki",
-            "Kurulum dosyası olarak dağıtılıyor. Dil paketlerini (tur, eng, rus, ukr, pol) OCR modülü indirecek."),
+            InstallMode.Auto, InstallTesseractAsync, "https://github.com/UB-Mannheim/tesseract/wiki",
+            "Dil paketleri (tur, eng, rus, ukr, pol) OCR sayfasından indirilir."),
         new("whisper", "Whisper", "Videodan yazıya (Vulkan, AMD uyumlu)", "Videodan yazıya için", false,
             ["whisper-cli.exe"], [], _ => Task.FromResult<string?>(null),
             InstallMode.Later, null, "https://github.com/ggml-org/whisper.cpp",
@@ -79,6 +78,19 @@ public sealed class ToolRegistry(JobQueue queue, ILogger<ToolRegistry> log)
 
     /// <summary>Modüller aracın tam yolunu buradan alır; yoksa null.</summary>
     public string? GetPath(string id) => _found.GetValueOrDefault(id)?.Path;
+
+    /// <summary>Aracın yolu; yoksa kullanıcıya ne yapacağını söyleyen hata.</summary>
+    public string Require(string id)
+    {
+        if (GetPath(id) is { } path) return path;
+        var def = Definitions.First(d => d.Id == id);
+        throw new JobFailedException(def.Mode == InstallMode.Auto
+            ? $"{def.Name} bulunamadı. Araçlar sayfasından indirin."
+            : $"{def.Name} bulunamadı. Araçlar sayfasındaki bağlantıdan kurup \"Yeniden tara\"ya basın.");
+    }
+
+    /// <summary>Aynı klasördeki yardımcı exe (ffmpeg → ffprobe.exe, libreoffice → soffice.com).</summary>
+    public string Sibling(string id, string exeName) => Path.Combine(Path.GetDirectoryName(Require(id))!, exeName);
 
     public Task RefreshAsync()
     {
@@ -287,6 +299,47 @@ public sealed class ToolRegistry(JobQueue queue, ILogger<ToolRegistry> log)
         }
         if (!File.Exists(Path.Combine(dir, "7z.exe")))
             throw new JobFailedException("7-Zip paketi beklenen dosyaları içermiyor.");
+    }
+
+    static Task InstallGhostscriptAsync(JobContext ctx, string dir) =>
+        InstallFromNsisAsync(ctx, dir, "ArtifexSoftware/ghostpdl-downloads", @"^gs\d+w64\.exe$", "Ghostscript");
+
+    static Task InstallTesseractAsync(JobContext ctx, string dir) =>
+        InstallFromNsisAsync(ctx, dir, "UB-Mannheim/tesseract", @"^tesseract-ocr-w64-setup-.*\.exe$", "Tesseract");
+
+    /// <summary>
+    /// NSIS kurulum dosyasını çalıştırmadan 7-Zip ile açar: sisteme kurulum yapılmaz, yönetici izni gerekmez.
+    /// </summary>
+    static async Task InstallFromNsisAsync(JobContext ctx, string dir, string repo, string assetPattern, string name)
+    {
+        var assets = await GitHubLatestAssetsAsync(repo, ctx.Token);
+        var asset = assets.FirstOrDefault(a => Regex.IsMatch(a.Name, assetPattern, RegexOptions.IgnoreCase))
+            ?? throw new JobFailedException($"{name} için uygun indirme dosyası bulunamadı.");
+        var setup = Path.Combine(ctx.TempDir, asset.Name);
+        await DownloadAsync(asset.Url, setup, ctx, 0, 80);
+        await VerifySha256Async(setup, asset.Sha256, ctx);
+
+        var sevenZip = await Find7zAsync(ctx);
+        ctx.Report(85, "Kurulum paketi açılıyor");
+        var extracted = Path.Combine(ctx.TempDir, "nsis");
+        (await ctx.RunProcessAsync(sevenZip, ["x", setup, $"-o{extracted}", "-y"])).EnsureSuccess("7-Zip");
+        foreach (var junk in Directory.EnumerateFileSystemEntries(extracted, "$*"))
+            AppPaths.TryDelete(junk); // $PLUGINSDIR vb. kurulum yardımcıları
+        foreach (var uninstall in Directory.EnumerateFiles(extracted, "uninstall*.exe", SearchOption.AllDirectories))
+            AppPaths.TryDelete(uninstall);
+        AppPaths.TryDelete(dir);
+        Directory.Move(extracted, dir);
+    }
+
+    /// <summary>Tam 7-Zip (NSIS desteği olan); yoksa geçici olarak indirir.</summary>
+    static async Task<string> Find7zAsync(JobContext ctx)
+    {
+        string[] candidates = [Path.Combine(AppPaths.Tools, "7zip", "7z.exe"), Path.Combine(Pf, "7-Zip", "7z.exe")];
+        if (candidates.FirstOrDefault(File.Exists) is { } existing) return existing;
+        var temp7z = Path.Combine(ctx.TempDir, "7zip");
+        Directory.CreateDirectory(temp7z);
+        await Install7ZipAsync(ctx, temp7z);
+        return Path.Combine(temp7z, "7z.exe");
     }
 
     // ---- İndirme yardımcıları ----
