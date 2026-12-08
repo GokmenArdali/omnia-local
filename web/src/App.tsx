@@ -12,54 +12,20 @@ import { JobsPage } from './pages/JobsPage'
 import { ToolsPage } from './pages/ToolsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { LoginPage } from './pages/LoginPage'
-import { ComingSoon } from './pages/ComingSoon'
 import { DownloadPage } from './pages/DownloadPage'
 import { ConvertPage } from './pages/ConvertPage'
 import { PdfPage } from './pages/PdfPage'
 import { OcrPage } from './pages/OcrPage'
 import { TranscribePage } from './pages/TranscribePage'
+import { TranslatePage } from './pages/TranslatePage'
 
-interface Module {
-  path: string
-  label: string
-  icon: LucideIcon
-  phase: number
-  description: string
-  items: string[]
-  page?: () => React.JSX.Element
-}
-
-const modules: Module[] = [
-  {
-    path: '/download', label: 'İndir', icon: Download, phase: 2, page: DownloadPage,
-    description: 'Sosyal medyadan video ve ses indirme.',
-    items: ['Link yapıştır, analiz et, format seç', 'Çoklu link ve oynatma listesi', 'TikTok\'ta filigransız format önceliği', 'Tarayıcı çerezleri ile giriş isteyen siteler'],
-  },
-  {
-    path: '/convert', label: 'Dönüştür', icon: ArrowLeftRight, phase: 3, page: ConvertPage,
-    description: 'Belge, görsel, video, ses, e-kitap ve arşiv dönüştürme.',
-    items: ['Sürükle-bırak, çoklu dosya', 'Tür içerikten tespit edilir', 'Toplu sonuçları zip olarak indirme', 'Dosyaya sağ tıklayıp dönüştürme (Windows menüsü)'],
-  },
-  {
-    path: '/pdf', label: 'PDF', icon: FileText, phase: 4, page: PdfPage,
-    description: 'PDF sayfa işlemleri ve görsel düzenleyici.',
-    items: ['Birleştir, böl, döndür, sırala, sıkıştır', 'Şifre, filigran, sayfa numarası, PDF/A', 'Metin, imza, vurgulama, karartma', 'Taranmış PDF\'i aranabilir yapma'],
-  },
-  {
-    path: '/transcribe', label: 'Videodan yazıya', icon: Captions, phase: 5, page: TranscribePage,
-    description: 'Whisper ile transkript ve altyazı (AMD ekran kartında Vulkan).',
-    items: ['Dosya veya link', 'Otomatik dil tespiti', 'Düz metin, zaman damgalı, .srt, .vtt', 'Altyazıyı videoya gömme'],
-  },
-  {
-    path: '/ocr', label: 'OCR', icon: ScanText, phase: 5, page: OcrPage,
-    description: 'Görselden ve taranmış belgeden yazıya.',
-    items: ['Yükleme, Ctrl+V ile yapıştırma', 'Çoklu dil (tur+eng gibi)', 'Çok sayfalı PDF/TIFF', 'Gri ton, kontrast, eğrilik düzeltme'],
-  },
-  {
-    path: '/translate', label: 'Çeviri', icon: Languages, phase: 6,
-    description: 'Görsel ve videodan çeviri.',
-    items: ['OCR → çeviri, yan yana gösterim', 'Transkript → çevrilmiş .srt', 'DeepL veya yerel LibreTranslate'],
-  },
+const modules: { path: string; label: string; icon: LucideIcon; page: () => React.JSX.Element }[] = [
+  { path: '/download', label: 'İndir', icon: Download, page: DownloadPage },
+  { path: '/convert', label: 'Dönüştür', icon: ArrowLeftRight, page: ConvertPage },
+  { path: '/pdf', label: 'PDF', icon: FileText, page: PdfPage },
+  { path: '/transcribe', label: 'Videodan yazıya', icon: Captions, page: TranscribePage },
+  { path: '/ocr', label: 'OCR', icon: ScanText, page: OcrPage },
+  { path: '/translate', label: 'Çeviri', icon: Languages, page: TranslatePage },
 ]
 
 export default function App() {
@@ -143,8 +109,7 @@ function Shell() {
         <Routes>
           <Route path="/" element={<Navigate to="/download" replace />} />
           {modules.map((m) => (
-            <Route key={m.path} path={m.path}
-              element={m.page ? <m.page /> : <ComingSoon title={m.label} description={m.description} phase={m.phase} icon={m.icon} items={m.items} />} />
+            <Route key={m.path} path={m.path} element={<m.page />} />
           ))}
           <Route path="/jobs" element={<JobsPage />} />
           <Route path="/tools" element={<ToolsPage onChange={setTools} />} />

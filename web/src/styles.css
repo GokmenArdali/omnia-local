@@ -520,12 +520,6 @@ input.num-sm { width: 58px; }
 .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
 .swatch.active { box-shadow: 0 0 0 2px var(--accent); }
 
-/* ---- Yakında ---- */
-.soon { padding: 40px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
-.soon-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); }
-.soon h2 { font-size: 17px; }
-.soon ul { margin: 0; padding: 0; list-style: none; color: var(--text-2); display: flex; flex-direction: column; gap: 4px; }
-
 /* ---- Giriş ---- */
 .login { height: 100%; display: grid; place-items: center; padding: 20px; }
 .login-card { width: 340px; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
