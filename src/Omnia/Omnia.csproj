@@ -57,4 +57,12 @@
     </ItemGroup>
   </Target>
 
+  <!-- Whisper paketleri Linux/ARM/x86 kütüphanelerini de getirir (~60 MB); win-x64 publish'te gereksiz. -->
+  <Target Name="RemoveForeignRuntimes" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <ItemGroup>
+      <ForeignRuntimeDir Include="$(PublishDir)runtimes\vulkan\linux-x64;$(PublishDir)runtimes\win-arm64;$(PublishDir)runtimes\win-x86" />
+    </ItemGroup>
+    <RemoveDir Directories="@(ForeignRuntimeDir)" />
+  </Target>
+
 </Project>
