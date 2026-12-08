@@ -16,6 +16,8 @@ import { ComingSoon } from './pages/ComingSoon'
 import { DownloadPage } from './pages/DownloadPage'
 import { ConvertPage } from './pages/ConvertPage'
 import { PdfPage } from './pages/PdfPage'
+import { OcrPage } from './pages/OcrPage'
+import { TranscribePage } from './pages/TranscribePage'
 
 interface Module {
   path: string
@@ -44,12 +46,12 @@ const modules: Module[] = [
     items: ['Birleştir, böl, döndür, sırala, sıkıştır', 'Şifre, filigran, sayfa numarası, PDF/A', 'Metin, imza, vurgulama, karartma', 'Taranmış PDF\'i aranabilir yapma'],
   },
   {
-    path: '/transcribe', label: 'Videodan yazıya', icon: Captions, phase: 5,
+    path: '/transcribe', label: 'Videodan yazıya', icon: Captions, phase: 5, page: TranscribePage,
     description: 'Whisper ile transkript ve altyazı (AMD ekran kartında Vulkan).',
     items: ['Dosya veya link', 'Otomatik dil tespiti', 'Düz metin, zaman damgalı, .srt, .vtt', 'Altyazıyı videoya gömme'],
   },
   {
-    path: '/ocr', label: 'OCR', icon: ScanText, phase: 5,
+    path: '/ocr', label: 'OCR', icon: ScanText, phase: 5, page: OcrPage,
     description: 'Görselden ve taranmış belgeden yazıya.',
     items: ['Yükleme, Ctrl+V ile yapıştırma', 'Çoklu dil (tur+eng gibi)', 'Çok sayfalı PDF/TIFF', 'Gri ton, kontrast, eğrilik düzeltme'],
   },

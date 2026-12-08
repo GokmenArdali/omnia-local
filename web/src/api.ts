@@ -154,3 +154,10 @@ export function errorOf(e: unknown, fallback: string) {
 }
 
 export type Problem = { message: string; detail?: string } | null
+
+/** Tamamlanmış bir işin metin çıktısını okur (OCR, transkript). */
+export async function fetchJobText(jobId: string, index = 0) {
+  const res = await fetch(`/api/jobs/${jobId}/files/${index}`)
+  if (!res.ok) throw new ApiError('Sonuç dosyası okunamadı.')
+  return (await res.text()).replace(/^﻿/, '')
+}

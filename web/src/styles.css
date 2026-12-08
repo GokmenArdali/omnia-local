@@ -545,3 +545,5 @@ input.num-sm { width: 58px; }
   .page-header { flex-direction: column; }
   .dock { left: 12px; right: 12px; width: auto; }
 }
+
+.options-grid .row .select { flex: 1; min-width: 0; }

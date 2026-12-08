@@ -23,7 +23,9 @@ public sealed class OcrService(ToolRegistry tools, Converter converter)
 
     static List<string> Validate(IEnumerable<string> langs)
     {
-        var list = langs.Where(l => Languages.Any(x => x.Code == l)).Distinct().ToList();
+        // Tesseract'ta ilk dil birincil sayılır; seçim sırası yerine sabit sıra (Türkçe önce) daha iyi sonuç verir.
+        var set = langs.ToHashSet();
+        var list = Languages.Select(x => x.Code).Where(set.Contains).ToList();
         if (list.Count == 0) throw new JobFailedException("En az bir dil seçin.");
         return list;
     }

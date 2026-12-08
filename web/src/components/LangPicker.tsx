@@ -17,7 +17,8 @@ export function LangPicker({ value, onChange }: { value: string[]; onChange: (v:
     <div className="lang-grid">
       {langs.map((l) => (
         <button key={l.code} type="button" className={`lang-chip ${value.includes(l.code) ? 'active' : ''}`} aria-pressed={value.includes(l.code)}
-          onClick={() => toggle(l.code)} title={l.installed ? 'Yüklü' : 'İlk kullanımda indirilecek'}>
+          onClick={() => toggle(l.code)} aria-label={l.installed ? l.name : `${l.name} (ilk kullanımda indirilecek)`}
+          title={l.installed ? 'Dil paketi yüklü' : 'İlk kullanımda indirilecek'}>
           <span className={`dot ${l.installed ? 'dot-ok' : 'dot-off'}`} /> {l.name}
         </button>
       ))}
