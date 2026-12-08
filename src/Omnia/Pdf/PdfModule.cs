@@ -200,7 +200,7 @@ public static class PdfModule
             var page = group.Key;
             var png = Path.Combine(dir, $"p{page}.png");
             (await ProcessRunner.RunAsync(gs, ["-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=png16m", $"-r{RedactDpi}",
-                $"-dFirstPage={page}", $"-dLastPage={page}", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
+                $"-dFirstPage={page}", $"-dLastPage={page}", "-dUseCropBox", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
                 $"-sOutputFile={png}", current], ct, timeout)).EnsureSuccess("Ghostscript");
 
             var pagePdf = Path.Combine(dir, $"p{page}.pdf");
@@ -210,9 +210,10 @@ public static class PdfModule
                 var draw = new Drawables().FillColor(MagickColors.Black).StrokeColor(MagickColors.Black);
                 foreach (var r in group)
                 {
-                    // İstemci koordinatları PDF puanı, orijin sol alt.
+                    // İstemci koordinatları: sayfanın ekranda göründüğü hali (döndürme uygulanmış, kırpma kutusu),
+                    // puan cinsinden, orijin sol üst. Ghostscript de sayfayı aynı şekilde çizer.
                     var x = r.X * scale;
-                    var y = image.Height - (r.Y + r.H) * scale;
+                    var y = r.Y * scale;
                     draw.Rectangle(x - 1, y - 1, x + r.W * scale + 1, y + r.H * scale + 1);
                 }
                 draw.Draw(image);

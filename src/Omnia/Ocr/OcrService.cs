@@ -28,6 +28,26 @@ public sealed class OcrService(ToolRegistry tools, Converter converter)
         return list;
     }
 
+    /// <summary>
+    /// Aranabilir PDF için Tesseract'ın metin katmanı yazı tipi (pdf.ttf) tessdata klasöründe olmalı.
+    /// Tesseract'ın kendi kurulumundan kopyalanır, yoksa indirilir.
+    /// </summary>
+    static async Task EnsurePdfFontAsync(JobContext ctx, string tesseract)
+    {
+        var target = Path.Combine(TessdataDir, "pdf.ttf");
+        if (File.Exists(target)) return;
+        Directory.CreateDirectory(TessdataDir);
+        var bundled = Path.Combine(Path.GetDirectoryName(tesseract)!, "tessdata", "pdf.ttf");
+        if (File.Exists(bundled))
+        {
+            File.Copy(bundled, target, overwrite: true);
+            return;
+        }
+        var temp = Path.Combine(ctx.TempDir, "pdf.ttf");
+        await ToolRegistry.DownloadAsync("https://github.com/tesseract-ocr/tesseract/raw/main/tessdata/pdf.ttf", temp, ctx, 0, 0);
+        File.Move(temp, target, overwrite: true);
+    }
+
     /// <summary>Eksik dil paketlerini indirir (iş içinde).</summary>
     public static async Task EnsureLangsAsync(JobContext ctx, IEnumerable<string> langs, double from = 0, double to = 100)
     {
@@ -122,6 +142,7 @@ public sealed class OcrService(ToolRegistry tools, Converter converter)
         var qpdf = tools.Require("qpdf");
         var list = Validate(langs);
         await EnsureLangsAsync(ctx, list, 0, 10);
+        await EnsurePdfFontAsync(ctx, tesseract);
         var pages = await converter.PdfToImagesAsync(ctx, input, "png", 300, 10, 30);
         var textPdfs = new List<string>();
         for (var i = 0; i < pages.Count; i++)
@@ -129,7 +150,9 @@ public sealed class OcrService(ToolRegistry tools, Converter converter)
             ctx.Report(30 + 65.0 * i / pages.Count, $"Sayfa {i + 1}/{pages.Count}");
             var outBase = Path.Combine(ctx.TempDir, $"text-{i + 1:000}");
             (await ctx.RunProcessAsync(tesseract, [pages[i], outBase, "--tessdata-dir", TessdataDir, "-l", string.Join('+', list),
-                "--dpi", "300", "-c", "textonly_pdf=1", "pdf"])).EnsureSuccess("Tesseract");
+                "--dpi", "300", "-c", "tessedit_create_pdf=1", "-c", "tessedit_create_txt=0", "-c", "textonly_pdf=1"]))
+                .EnsureSuccess("Tesseract");
+            if (!File.Exists(outBase + ".pdf")) throw new JobFailedException("Tesseract metin katmanı üretmedi.");
             textPdfs.Add(outBase + ".pdf");
         }
         ctx.Report(96, "Birleştiriliyor");

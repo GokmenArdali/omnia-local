@@ -97,7 +97,14 @@ app.UseExceptionHandler(e => e.Run(ctx =>
     return ctx.Response.WriteAsJsonAsync(new ApiError("Beklenmeyen bir hata oluştu."));
 }));
 app.UseDefaultFiles();
-app.UseStaticFiles();
+// Vite çıktısındaki dosya adları içerik özetli: uzun süre önbelleklenebilir. index.html ise her seferinde
+// doğrulanmalı, yoksa güncellemeden sonra tarayıcı eski arayüzü açar.
+var noCache = new StaticFileOptions
+{
+    OnPrepareResponse = c => c.Context.Response.Headers.CacheControl =
+        c.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
+};
+app.UseStaticFiles(noCache);
 if (!isLocal) app.UseAuthentication();
 app.Use(Security.ApiGuard(settings));
 
@@ -113,7 +120,7 @@ app.MapOcrEndpoints();
 app.MapTranscribeEndpoints();
 app.MapTranslateEndpoints();
 app.Map("/api/{**rest}", () => Results.NotFound(new ApiError("Bulunamadı.")));
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", noCache);
 
 var lifetime = app.Lifetime;
 lifetime.ApplicationStarted.Register(() =>

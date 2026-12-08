@@ -105,6 +105,7 @@ public sealed class Converter(ToolRegistry tools, UploadStore uploads)
                     image.Alpha(AlphaAction.Remove);
                 }
                 if (o.Quality is >= 1 and <= 100) image.Quality = (uint)o.Quality.Value;
+                if (c.To == "pdf") SetPdfPageDensity(image);
             }
             if (animated) images.Write(output, ImageFormats[c.To]);
             else images[0].Write(output, ImageFormats[c.To]);
@@ -113,6 +114,16 @@ public sealed class Converter(ToolRegistry tools, UploadStore uploads)
         {
             throw new JobFailedException("Görsel dönüştürülemedi.", ex.Message);
         }
+    }
+
+    /// <summary>
+    /// PDF sayfa boyutu = piksel / DPI. Dosyadaki DPI güvenilmez (çoğu PNG'de yok veya 1); küçük görseller
+    /// 72 DPI ile gerçek boyutunda, büyükler uzun kenarı A4 (11,69 inç) olacak şekilde yerleşir.
+    /// </summary>
+    static void SetPdfPageDensity(IMagickImage image)
+    {
+        var dpi = Math.Max(72, Math.Max(image.Width, image.Height) / 11.69);
+        image.Density = new Density(dpi, dpi, DensityUnit.PixelsPerInch);
     }
 
     public Job EnqueueImagesToPdf(JobQueue queue, List<UploadStore.Upload> images, string? name) =>
@@ -133,6 +144,7 @@ public sealed class Converter(ToolRegistry tools, UploadStore uploads)
                     image.Alpha(AlphaAction.Remove);
                     image.Settings.Compression = CompressionMethod.JPEG;
                     image.Quality = 90;
+                    SetPdfPageDensity(image);
                     collection.Add(image);
                 }
                 ctx.Report(95, "PDF yazılıyor");

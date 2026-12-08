@@ -15,6 +15,7 @@ import { LoginPage } from './pages/LoginPage'
 import { ComingSoon } from './pages/ComingSoon'
 import { DownloadPage } from './pages/DownloadPage'
 import { ConvertPage } from './pages/ConvertPage'
+import { PdfPage } from './pages/PdfPage'
 
 interface Module {
   path: string
@@ -38,7 +39,7 @@ const modules: Module[] = [
     items: ['Sürükle-bırak, çoklu dosya', 'Tür içerikten tespit edilir', 'Toplu sonuçları zip olarak indirme', 'Dosyaya sağ tıklayıp dönüştürme (Windows menüsü)'],
   },
   {
-    path: '/pdf', label: 'PDF', icon: FileText, phase: 4,
+    path: '/pdf', label: 'PDF', icon: FileText, phase: 4, page: PdfPage,
     description: 'PDF sayfa işlemleri ve görsel düzenleyici.',
     items: ['Birleştir, böl, döndür, sırala, sıkıştır', 'Şifre, filigran, sayfa numarası, PDF/A', 'Metin, imza, vurgulama, karartma', 'Taranmış PDF\'i aranabilir yapma'],
   },
