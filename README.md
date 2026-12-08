@@ -64,7 +64,7 @@ cd web; npm run dev
 
 | Klasör | İçerik |
 |---|---|
-| `tools/` | Omnia'nın indirdiği harici araçlar (yt-dlp, ffmpeg, qpdf, 7-Zip). Alt klasörler: `tessdata/` (OCR dil paketleri, ilk kullanımda iner) ve `whisper-models/` (Whisper modelleri). |
+| `tools/` | Omnia'nın indirdiği harici araçlar (yt-dlp, ffmpeg, qpdf, 7-Zip, Real-ESRGAN). Alt klasörler: `tessdata/` (OCR dil paketleri, ilk kullanımda iner) ve `whisper-models/` (Whisper modelleri). |
 | `temp/` | İş başına geçici dosyalar. İş bitince ve her açılışta temizlenir. |
 | `logs/` | Günlük log dosyaları (14 gün tutulur). |
 | `data/` | Arayüzden kaydedilen ayarlar (`settings.json`), iş geçmişi (`jobs.json`) ve yüklenen `cookies.txt`. |
@@ -76,7 +76,7 @@ Sonuçlar varsayılan olarak `%USERPROFILE%\Downloads\Omnia` klasörüne yazıl�
 
 Araçlar sayfası her aracın durumunu gösterir.
 
-- **Otomatik iner (SHA-256 doğrulanır):** yt-dlp, FFmpeg, qpdf, 7-Zip.
+- **Otomatik iner (SHA-256 doğrulanır):** yt-dlp, FFmpeg, qpdf, 7-Zip, Real-ESRGAN (görsel büyütme).
 - **Siz kurarsınız:** Omnia resmi indirme sayfasını açar, kurulumdan sonra aracı kendisi bulur.
   - LibreOffice: Office belgeleri.
   - Ghostscript: PDF sıkıştırma, PDF/A, PDF→görsel, karartma.

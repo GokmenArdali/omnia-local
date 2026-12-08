@@ -12,7 +12,7 @@ public sealed record ConvertOptions(
     int? Width = null, int? Height = null, int? Quality = null, bool StripMetadata = false, string? Background = null,
     int? MaxHeight = null, string? VideoQuality = null, double? TargetSizeMb = null, string? TrimStart = null,
     string? TrimEnd = null, bool RemoveAudio = false, string? SubtitleUploadId = null, bool BurnSubtitles = true,
-    int? AudioBitrate = null, bool Normalize = false, int? Dpi = null);
+    int? AudioBitrate = null, bool Normalize = false, int? Dpi = null, int? Upscale = null, string? UpscaleModel = null);
 
 public sealed class Converter(ToolRegistry tools, UploadStore uploads)
 {
@@ -39,7 +39,14 @@ public sealed class Converter(ToolRegistry tools, UploadStore uploads)
 
         switch (c.Engine)
         {
-            case Engine.Image: await Task.Run(() => ConvertImage(ctx, upload.Path, c, o, temp), ctx.Token); break;
+            case Engine.Image:
+                if (o.Upscale is >= 2 and <= 4)
+                {
+                    var upscaled = await UpscaleAsync(ctx, upload.Path, o.Upscale.Value, o.UpscaleModel);
+                    await Task.Run(() => ConvertImage(ctx, upscaled, c with { From = "png" }, o, temp), ctx.Token);
+                }
+                else await Task.Run(() => ConvertImage(ctx, upload.Path, c, o, temp), ctx.Token);
+                break;
             case Engine.Video: await ConvertVideoAsync(ctx, upload.Path, c, o, temp); break;
             case Engine.Audio: await ConvertAudioAsync(ctx, upload.Path, c, o, temp); break;
             case Engine.Office: await ConvertOfficeAsync(ctx, upload.Path, c, temp); break;
@@ -114,6 +121,57 @@ public sealed class Converter(ToolRegistry tools, UploadStore uploads)
         {
             throw new JobFailedException("Görsel dönüştürülemedi.", ex.Message);
         }
+    }
+
+    // Real-ESRGAN modelleri 4× çalışır; 2× ve 3× için sonuç Lanczos ile küçültülür. 4× ara görüntü bu sınırı aşmamalı.
+    const long MaxUpscalePixels = 100_000_000;
+
+    /// <summary>Görseli Real-ESRGAN ile büyütür; geçici klasördeki PNG'nin yolunu döndürür.</summary>
+    async Task<string> UpscaleAsync(JobContext ctx, string input, int scale, string? model)
+    {
+        var exe = tools.Require("realesrgan");
+        var prepared = Path.Combine(ctx.TempDir, "upscale-in.png");
+        var result = Path.Combine(ctx.TempDir, "upscale-out.png");
+        uint width, height;
+        ctx.Report(0, "Görsel hazırlanıyor");
+        try
+        {
+            // HEIC, GIF, TIFF vb. Real-ESRGAN'ın okuyamadığı biçimler PNG'ye çevrilir (animasyonda ilk kare).
+            using var image = new MagickImage(input);
+            image.AutoOrient();
+            (width, height) = (image.Width, image.Height);
+            if ((long)width * height * 16 > MaxUpscalePixels)
+                throw new JobFailedException(
+                    $"Görsel büyütmek için fazla büyük ({width}×{height}). Büyütme, küçük ve düşük çözünürlüklü görseller içindir (en fazla ~6 megapiksel).");
+            image.Write(prepared, MagickFormat.Png);
+        }
+        catch (MagickException ex)
+        {
+            throw new JobFailedException("Görsel okunamadı.", ex.Message);
+        }
+
+        var name = model == "anime" ? "realesrgan-x4plus-anime" : "realesrgan-x4plus";
+        var run = await ctx.RunProcessAsync(exe,
+            ["-i", prepared, "-o", result, "-n", name, "-s", "4", "-f", "png", "-m", Path.Combine(Path.GetDirectoryName(exe)!, "models")],
+            onError: line =>
+            {
+                var m = Regex.Match(line, @"^(\d+(?:[.,]\d+)?)%");
+                if (m.Success) ctx.Report(double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture) * 0.9, "Büyütülüyor");
+            });
+        if (run.ExitCode != 0 || !File.Exists(result))
+            throw new JobFailedException("Görsel büyütülemedi. Ekran kartı Vulkan'ı desteklemiyor veya sürücüsü eski olabilir.", run.OutputTail);
+
+        if (scale < 4)
+        {
+            ctx.Report(92, "Boyutlandırılıyor");
+            await Task.Run(() =>
+            {
+                using var image = new MagickImage(result);
+                image.Resize(new MagickGeometry(width * (uint)scale, height * (uint)scale) { IgnoreAspectRatio = true });
+                image.Write(result, MagickFormat.Png);
+            }, ctx.Token);
+        }
+        return result;
     }
 
     /// <summary>

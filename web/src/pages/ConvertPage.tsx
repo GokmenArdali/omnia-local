@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeftRight, FileStack, GripVertical, Subtitles, X } from 'lucide-react'
-import { api, errorOf, formatSize, uploadFiles, type Problem, type UploadInfo } from '../api'
+import { api, errorOf, formatSize, uploadFiles, type Problem, type ToolStatus, type UploadInfo } from '../api'
 import { DropZone } from '../components/DropZone'
 import { PageJobs } from '../components/PageJobs'
 import { ProblemNotice } from '../components/Problem'
@@ -12,13 +12,13 @@ interface Options {
   width: string; height: string; quality: string; background: string; stripMetadata: boolean
   videoQuality: string; maxHeight: string; targetSizeMb: string; trimStart: string; trimEnd: string; removeAudio: boolean
   subtitle: { id: string; name: string } | null; burnSubtitles: boolean
-  audioBitrate: string; normalize: boolean; dpi: string
+  audioBitrate: string; normalize: boolean; dpi: string; upscale: string; upscaleModel: string
 }
 
 const defaults: Options = {
   width: '', height: '', quality: '', background: '', stripMetadata: false,
   videoQuality: 'medium', maxHeight: '', targetSizeMb: '', trimStart: '', trimEnd: '', removeAudio: false,
-  subtitle: null, burnSubtitles: true, audioBitrate: '192', normalize: false, dpi: '150',
+  subtitle: null, burnSubtitles: true, audioBitrate: '192', normalize: false, dpi: '150', upscale: '', upscaleModel: 'photo',
 }
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v))
@@ -68,6 +68,13 @@ export function ConvertPage() {
     pdfImages: categories.has('pdf') && [...targets].some((t) => ['png', 'jpg', 'webp', 'tiff'].includes(t)),
   }
 
+  // Büyütme aracı kurulu mu? Görsel seçenekleri ilk göründüğünde bir kez sorulur.
+  const [upscaler, setUpscaler] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (show.image && upscaler === null)
+      api<ToolStatus[]>('/api/tools').then((list) => setUpscaler(!!list.find((t) => t.id === 'realesrgan')?.installed), () => {})
+  }, [show.image])
+
   const setOpt = (patch: Partial<Options>) => setOptions((o) => ({ ...o, ...patch }))
 
   const uploadSubtitle = async (file: File) => {
@@ -100,6 +107,7 @@ export function ConvertPage() {
             targetSizeMb: num(o.targetSizeMb), trimStart: o.trimStart || null, trimEnd: o.trimEnd || null,
             removeAudio: o.removeAudio, subtitleUploadId: o.subtitle?.id ?? null, burnSubtitles: o.burnSubtitles,
             audioBitrate: num(o.audioBitrate), normalize: o.normalize, dpi: num(o.dpi),
+            upscale: num(o.upscale), upscaleModel: o.upscaleModel,
           },
         }))
       }
@@ -215,7 +223,27 @@ export function ConvertPage() {
                       <input type="number" min={1} max={100} value={options.quality} placeholder="Otomatik" onChange={(e) => setOpt({ quality: e.target.value })} /></label>
                     <label className="field"><span className="field-hint">Arka plan (şeffaflık yerine)</span>
                       <input type="text" value={options.background} placeholder="#ffffff" onChange={(e) => setOpt({ background: e.target.value })} /></label>
+                    <label className="field"><span className="field-hint">Yapay zekâ ile büyüt</span>
+                      <select className="select" value={options.upscale} onChange={(e) => setOpt({ upscale: e.target.value })}>
+                        <option value="">Kapalı</option>
+                        <option value="2">2 kat</option>
+                        <option value="3">3 kat</option>
+                        <option value="4">4 kat</option>
+                      </select></label>
+                    {options.upscale && (
+                      <label className="field"><span className="field-hint">Görsel türü</span>
+                        <select className="select" value={options.upscaleModel} onChange={(e) => setOpt({ upscaleModel: e.target.value })}>
+                          <option value="photo">Fotoğraf</option>
+                          <option value="anime">Çizim / anime</option>
+                        </select></label>
+                    )}
                   </div>
+                  {options.upscale && (
+                    <span className="field-hint">
+                      Real-ESRGAN ile ekran kartında büyütülür ve netleştirilir; küçük, düşük çözünürlüklü görseller içindir (en fazla ~6 MP).
+                      {upscaler === false && <> Önce <Link to="/tools">Araçlar</Link> sayfasından Real-ESRGAN'ı indirin (45 MB).</>}
+                    </span>
+                  )}
                   <span className="field-hint">Sadece genişlik veya yükseklik verirseniz oran korunur.</span>
                   <label className="check"><input type="checkbox" checked={options.stripMetadata} onChange={(e) => setOpt({ stripMetadata: e.target.checked })} />
                     Konum ve kamera bilgilerini (EXIF) sil</label>

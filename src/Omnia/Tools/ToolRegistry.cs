@@ -63,7 +63,19 @@ public sealed class ToolRegistry(JobQueue queue, ILogger<ToolRegistry> log)
         new("7zip", "7-Zip", "Arşiv dönüşümleri (zip, 7z, rar açma, tar.gz)", "İsteğe bağlı", false,
             ["7z.exe"], [$@"{Pf}\7-Zip", $@"{Pf86}\7-Zip"], VersionFrom(["i"], @"7-Zip (?:\(\w\) )?([\d.]+)"),
             InstallMode.Auto, Install7ZipAsync, "https://www.7-zip.org/"),
+        new("realesrgan", "Real-ESRGAN", "Görselleri yapay zekâ ile büyütme (ekran kartında)", "Görsel büyütme için", false,
+            ["realesrgan-ncnn-vulkan.exe"], [], _ => Task.FromResult<string?>(RealEsrgan.Version),
+            InstallMode.Auto, InstallRealEsrganAsync, "https://github.com/xinntao/Real-ESRGAN",
+            "Fotoğraf ve çizim modelleriyle birlikte gelir. Vulkan destekli ekran kartı gerekir."),
     ];
+
+    /// <summary>Real-ESRGAN son ncnn sürümü 2022'de yayınlandı; yayıncı hash vermediği için sabitlenmiştir.</summary>
+    static class RealEsrgan
+    {
+        public const string Version = "0.2.5.0";
+        public const string Url = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip";
+        public const string Sha256 = "abc02804e17982a3be33675e4d471e91ea374e65b70167abc09e31acb412802d";
+    }
 
     static readonly HttpClient Http = CreateHttpClient();
 
@@ -295,6 +307,18 @@ public sealed class ToolRegistry(JobQueue queue, ILogger<ToolRegistry> log)
         }
         if (!File.Exists(Path.Combine(dir, "7z.exe")))
             throw new JobFailedException("7-Zip paketi beklenen dosyaları içermiyor.");
+    }
+
+    static async Task InstallRealEsrganAsync(JobContext ctx, string dir)
+    {
+        var zip = Path.Combine(ctx.TempDir, "realesrgan.zip");
+        await DownloadAsync(RealEsrgan.Url, zip, ctx, 0, 85);
+        await VerifySha256Async(zip, RealEsrgan.Sha256, ctx);
+
+        var bin = ExtractAndFind(zip, "realesrgan-ncnn-vulkan.exe", ctx);
+        foreach (var file in Directory.EnumerateFiles(bin, "*.*").Where(f => f.EndsWith(".exe") || f.EndsWith(".dll")))
+            File.Copy(file, Path.Combine(dir, Path.GetFileName(file)));
+        Directory.Move(Path.Combine(bin, "models"), Path.Combine(dir, "models")); // örnek görsel ve video alınmaz
     }
 
     static Task InstallGhostscriptAsync(JobContext ctx, string dir) =>
