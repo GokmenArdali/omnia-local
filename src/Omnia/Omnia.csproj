@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- WinExe: konsol penceresi açılmaz. WinForms sadece tray ikonu için. -->
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Omnia</RootNamespace>
+    <AssemblyName>Omnia</AssemblyName>
+    <Version>0.1.0</Version>
+    <ApplicationIcon>omnia.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <SatelliteResourceLanguages>tr</SatelliteResourceLanguages>
+    <!-- Masaüstü uygulaması: sunucu GC yerine düşük bellekli workstation GC. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <WebDir>$(MSBuildProjectDirectory)\..\..\web\</WebDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms'un otomatik using'leri ASP.NET tipleriyle çakışmasın. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="omnia.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <WebSource Include="$(WebDir)src\**;$(WebDir)public\**;$(WebDir)index.html;$(WebDir)package.json;$(WebDir)vite.config.ts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.13" />
+    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
+  </ItemGroup>
+
+  <!-- Arayüzü (web/) derler; kaynak değişmediyse atlanır. SkipWebBuild=true ile kapatılabilir. -->
+  <Target Name="BuildWeb" Inputs="@(WebSource)" Outputs="$(WebDir)dist\index.html" Condition="'$(SkipWebBuild)' != 'true'">
+    <Exec Command="npm install" WorkingDirectory="$(WebDir)" Condition="!Exists('$(WebDir)node_modules')" />
+    <Exec Command="npm run build" WorkingDirectory="$(WebDir)" />
+  </Target>
+
+  <!-- web/dist içeriği çıktı klasöründe wwwroot/ altına kopyalanır. -->
+  <Target Name="IncludeWeb" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildWeb">
+    <ItemGroup>
+      <WebDist Include="$(WebDir)dist\**" />
+      <None Include="@(WebDist)" Link="wwwroot\%(WebDist.RecursiveDir)%(WebDist.Filename)%(WebDist.Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>
