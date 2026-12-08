@@ -14,6 +14,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { LoginPage } from './pages/LoginPage'
 import { ComingSoon } from './pages/ComingSoon'
 import { DownloadPage } from './pages/DownloadPage'
+import { ConvertPage } from './pages/ConvertPage'
 
 interface Module {
   path: string
@@ -32,7 +33,7 @@ const modules: Module[] = [
     items: ['Link yapıştır, analiz et, format seç', 'Çoklu link ve oynatma listesi', 'TikTok\'ta filigransız format önceliği', 'Tarayıcı çerezleri ile giriş isteyen siteler'],
   },
   {
-    path: '/convert', label: 'Dönüştür', icon: ArrowLeftRight, phase: 3,
+    path: '/convert', label: 'Dönüştür', icon: ArrowLeftRight, phase: 3, page: ConvertPage,
     description: 'Belge, görsel, video, ses, e-kitap ve arşiv dönüştürme.',
     items: ['Sürükle-bırak, çoklu dosya', 'Tür içerikten tespit edilir', 'Toplu sonuçları zip olarak indirme', 'Dosyaya sağ tıklayıp dönüştürme (Windows menüsü)'],
   },

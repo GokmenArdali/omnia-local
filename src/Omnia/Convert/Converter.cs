@@ -48,6 +48,10 @@ public sealed class Converter(ToolRegistry tools, UploadStore uploads)
             case Engine.PdfText: await PdfToTextAsync(ctx, upload.Path, temp); break;
             case Engine.Ebook: await ConvertEbookAsync(ctx, upload.Path, temp); break;
             case Engine.Archive: await ConvertArchiveAsync(ctx, upload.Path, c, temp); break;
+            case Engine.Subtitle:
+                (await ctx.RunProcessAsync(tools.Require("ffmpeg"), ["-hide_banner", "-y", "-i", upload.Path, "-f", c.To == "srt" ? "srt" : "webvtt", temp]))
+                    .EnsureSuccess("FFmpeg");
+                break;
             case Engine.PdfImage:
                 foreach (var page in await PdfToImagesAsync(ctx, upload.Path, c.To, o.Dpi ?? 150))
                 {

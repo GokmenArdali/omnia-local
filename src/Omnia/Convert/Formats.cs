@@ -188,7 +188,7 @@ public static class FileType
     }
 }
 
-public enum Engine { Image, Video, Audio, Office, Markdown, Html, PdfText, PdfImage, Ebook, Archive }
+public enum Engine { Image, Video, Audio, Office, Markdown, Html, PdfText, PdfImage, Ebook, Archive, Subtitle }
 
 /// <summary>
 /// Dönüşüm tablosu: kaynak tür → hedef tür → motor. Yeni dönüşüm = tabloya bir satır.
@@ -200,7 +200,8 @@ public static class ConversionTable
     public sealed record TargetInfo(string Format, string Label, bool Same, bool Available, string? Reason, string? Note);
 
     static readonly string[] ImagesIn = ["jpg", "png", "webp", "heic", "avif", "gif", "bmp", "tiff", "ico", "svg"];
-    static readonly string[] ImagesOut = ["jpg", "png", "webp", "heic", "avif", "gif", "bmp", "tiff", "ico", "pdf"];
+    // HEIC sadece okunur: Magick.NET HEIC yazamıyor.
+    static readonly string[] ImagesOut = ["jpg", "png", "webp", "avif", "gif", "bmp", "tiff", "ico", "pdf"];
     static readonly string[] Videos = ["mp4", "mkv", "webm", "mov", "avi", "flv", "wmv", "m4v"];
     static readonly string[] Audios = ["mp3", "wav", "m4a", "aac", "ogg", "opus", "flac", "wma"];
     static readonly string[] TextDocs = ["docx", "odt", "rtf", "txt"];
@@ -227,6 +228,7 @@ public static class ConversionTable
         .. Many(["md", "html"], ["pdf"], Engine.Html),
         .. Many(Ebooks, ["epub", "mobi", "azw3", "pdf"], Engine.Ebook),
         .. Many(Archives, ["zip", "7z", "targz"], Engine.Archive),
+        .. Many(["srt", "vtt"], ["srt", "vtt"], Engine.Subtitle),
     ];
 
     static IEnumerable<Conversion> Many(string[] from, string[] to, Engine engine, bool allowSame = false) =>
@@ -238,7 +240,7 @@ public static class ConversionTable
     /// <summary>Motorun ihtiyaç duyduğu araç (yoksa null = .NET içinde).</summary>
     public static (string Id, string Name)? RequiredTool(Engine engine) => engine switch
     {
-        Engine.Video or Engine.Audio => ("ffmpeg", "FFmpeg"),
+        Engine.Video or Engine.Audio or Engine.Subtitle => ("ffmpeg", "FFmpeg"),
         Engine.Office => ("libreoffice", "LibreOffice"),
         Engine.PdfText or Engine.PdfImage => ("ghostscript", "Ghostscript"),
         Engine.Ebook => ("calibre", "Calibre"),
