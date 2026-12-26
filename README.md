@@ -1,29 +1,50 @@
 # Omnia Local
 
-Kendi bilgisayarında çalışan ve tüm işlemleri yerelde yapan kişisel araç kutusu. Modüller: video indirme, dosya dönüştürme, PDF araçları ve düzenleyici, videodan yazıya, OCR ve çeviri.
+Windows için, dosyalarınızı kendi bilgisayarınızda işleyen araç kutusu. Video indirme, dosya dönüştürme, PDF düzenleme, videodan yazıya, OCR ve çeviri tek bir arayüzde toplanır.
 
-Spesifikasyon ve alınan kararlar: [docs/SPEC.md](docs/SPEC.md)
+Dönüştürme, PDF, OCR ve yazıya dökme işlemlerinde dosyalarınız hiçbir sunucuya yüklenmez. İnternet yalnızca video indirirken, araç ve modelleri kurup güncellerken ve bir çeviri servisi ayarladıysanız metni ona gönderirken kullanılır.
 
-**Durum:** Faz 1–7 tamamlandı.
+![Dönüştür sayfası: farklı türde üç dosya ve hedef biçimleri](docs/images/donustur.png)
+
+## Özellikler
+
+- **İndir:** yt-dlp'nin desteklediği sitelerden video veya ses, altyazı ve oynatma listesi.
+- **Dönüştür:** belge, PDF, görsel, video, ses, e-kitap ve arşiv; toplu dönüştürme; Real-ESRGAN ile görseli 2, 3 veya 4 kat büyütme.
+- **PDF:** birleştirme, bölme, sıkıştırma, şifreleme, filigran, PDF/A ve onarma. Düzenleyicide metin, imza, vurgu, not, form doldurma ve kalıcı karartma.
+- **Videodan yazıya:** Whisper ile metin ve altyazı; ekran kartı Vulkan destekliyorsa GPU'da çalışır.
+- **OCR:** görsel, taranmış PDF, pano veya ekran görüntüsünden metin.
+- **Çeviri:** görsel, metin ve video altyazısı; DeepL veya LibreTranslate ile.
+- **Windows sağ tık menüsü:** dosyayı Omnia'yı açmadan dönüştürme.
+
+| PDF düzenleyici | OCR |
+|---|---|
+| ![PDF düzenleyici: araç çubuğu ve açık bir belge](docs/images/pdf-duzenleyici.png) | ![OCR sayfası: taranmış belge ve çıkarılan metin](docs/images/ocr.png) |
+
+![Araçlar sayfası: harici programlar ve durumları](docs/images/araclar.png)
 
 ## Hızlı başlangıç
 
-Proje kökündeki **`Omnia.lnk`** kısayoluna çift tıklayın. Bu kısayol `publish\Omnia.exe`'yi açar. Konsol penceresi açılmaz, tray'de ikon belirir ve varsayılan tarayıcıda Omnia açılır. Kapatmak için tray ikonuna sağ tıklayıp **Çıkış**'ı seçin.
+Hazır kurulum dosyası yok, uygulama kaynaktan derlenir. 64 bit Windows, [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) ve [Node.js 20+](https://nodejs.org) gerekir.
+
+```powershell
+git clone https://github.com/GokmenArdali/omnia-local.git
+cd omnia-local
+powershell -ExecutionPolicy Bypass -File scripts\publish.ps1
+```
+
+Derleme bitince proje kökünde oluşan **`Omnia.lnk`** kısayoluna çift tıklayın. Tray'de ikon belirir ve Omnia varsayılan tarayıcıda açılır. Kapatmak için tray ikonuna sağ tıklayıp **Çıkış**'ı seçin. İlk açılışta **Araçlar** sayfasından FFmpeg gibi eksik araçları kurun.
 
 - Omnia Windows başlangıcına kendini eklemez; siz açmadıkça çalışmaz.
 - Omnia zaten çalışırken exe'yi tekrar açarsanız ikinci bir sunucu başlamaz. Çalışan örneğin adresi tarayıcıda yeni sekmede açılır ve ikinci süreç hemen kapanır.
 
-## Gereksinimler (geliştirme)
+## Durum
 
-- .NET 10 SDK
-- Node.js 20+ (npm)
-
-Çalışan `publish\` klasörü için hiçbir şey gerekmez (self-contained).
+Kişisel kullanım için geliştirilen bir projedir. Şu parçalar henüz uçtan uca denenmedi: Server modu, Calibre ile e-kitap dönüşümü, LibreOffice ile Word (docx) dönüşümü ve gerçek bir DeepL hesabıyla çeviri.
 
 ## Publish (kullanılacak exe)
 
 ```powershell
-.\scripts\publish.ps1 -SeedFromDebug
+powershell -ExecutionPolicy Bypass -File scripts\publish.ps1
 ```
 
 Script şunları yapar:
@@ -31,7 +52,7 @@ Script şunları yapar:
 - `publish\Omnia.exe`'yi üretir: Release, win-x64, self-contained, araçlar hariç ~226 MB.
 - Proje kökünde `Omnia.lnk` kısayolunu oluşturur.
 - `publish\` çalışıyorsa önce kapatır.
-- `-SeedFromDebug` verilirse, `publish\` içinde henüz yoksa geliştirme derlemesinin indirdiği `tools\` klasörünü ve `data\settings.json` dosyasını kopyalar. Böylece ffmpeg, Whisper modelleri ve diğer araçlar yeniden inmez.
+- İsteğe bağlı `-SeedFromDebug` verilirse, `publish\` içinde henüz yoksa geliştirme derlemesinin indirdiği `tools\` klasörünü ve `data\settings.json` dosyasını kopyalar. Böylece ffmpeg, Whisper modelleri ve diğer araçlar yeniden inmez.
 
 Yeniden publish'te `publish\` içindeki `tools\`, `data\` ve `logs\` korunur. `publish\` klasörü başka bir yere de taşınabilir; tek bir klasör olarak çalışır.
 
@@ -130,6 +151,8 @@ Ayarlar → **Sağ tık menüsü** anahtarıyla açılıp kapanır. Kayıt sadec
 
 ## Server modu (Windows Service)
 
+> Bu mod henüz gerçek bir kurulumda denenmedi.
+
 Server modu başka cihazlardan tarayıcıyla erişim içindir. Bu modda tray, tarayıcı açma ve sağ tık menüsü yoktur, girişte şifre sorulur ve sonuçlar indirilerek alınır.
 
 1. `publish\` klasörünü kalıcı bir yere kopyalayın (ör. `C:\Omnia`).
@@ -170,3 +193,11 @@ sc.exe delete Omnia
 ```powershell
 Remove-NetFirewallRule -DisplayName "Omnia"
 ```
+
+## Sorumlu kullanım
+
+Yalnızca size ait olan veya indirme hakkınız bulunan içerikleri indirin. Telif haklarına ve kullandığınız sitelerin koşullarına uymak kullanıcının sorumluluğundadır.
+
+## Lisans
+
+Kod [MIT lisansı](LICENSE) ile dağıtılır. Omnia'nın kullandığı harici araçlar (yt-dlp, FFmpeg, qpdf, 7-Zip, Ghostscript, Tesseract, LibreOffice, Calibre, Real-ESRGAN) bu depoda yer almaz; her biri kendi lisansına tabidir.
