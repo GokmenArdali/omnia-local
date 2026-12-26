@@ -1,5 +1,9 @@
 # Omnia Local
 
+**Türkçe** | [English](README.en.md)
+
+> **In English:** Omnia Local is a Windows toolbox that converts files, edits PDFs, transcribes video, runs OCR, downloads videos and translates text from one interface. Files are processed on your own computer. Built with C# / .NET 10, React and TypeScript. See the [English README](README.en.md) for features, architecture and setup.
+
 Windows için, dosyalarınızı kendi bilgisayarınızda işleyen araç kutusu. Video indirme, dosya dönüştürme, PDF düzenleme, videodan yazıya, OCR ve çeviri tek bir arayüzde toplanır.
 
 Dönüştürme, PDF, OCR ve yazıya dökme işlemlerinde dosyalarınız hiçbir sunucuya yüklenmez. İnternet yalnızca video indirirken, araç ve modelleri kurup güncellerken ve bir çeviri servisi ayarladıysanız metni ona gönderirken kullanılır.
